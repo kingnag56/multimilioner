@@ -1,0 +1,48 @@
+* { margin:0; padding:0; box-sizing:border-box; font-family:'Arial', sans-serif; }
+body { background:#fffbe6; color:#222; }
+
+/* Banner */
+.banner { text-align:center; padding:40px 20px; background: linear-gradient(135deg,#f6d365,#fda085); color:white; }
+.banner h1 { font-size:2.5em; margin-bottom:10px; }
+.banner p { font-size:1.2em; margin-bottom:20px; }
+.banner a { background:white; color:#f6d365; padding:10px 20px; border-radius:30px; font-weight:bold; text-decoration:none; transition:0.3s; }
+.banner a:hover { background:#ffe6cc; }
+
+/* Live Counter */
+.live-counter { text-align:center; background:#fff3f8; color:#e91e63; padding:10px 0; font-weight:bold; }
+
+/* UPI Payment */
+.upi-payment { text-align:center; padding:40px 20px; background:#f7f1e3; }
+.upi-payment h2 { color:#0a3d62; margin-bottom:10px; }
+.upi-payment img.qr { width:200px; border:3px solid #0a3d62; border-radius:15px; margin:15px 0; }
+.upi-payment button { background:#27ae60; color:white; border:none; padding:15px 30px; border-radius:10px; cursor:pointer; font-size:1em; transition:0.3s; }
+.upi-payment button:hover { background:#1e8449; }
+
+/* Features */
+.features { padding:40px 20px; text-align:center; }
+.features h2 { color:#0a3d62; margin-bottom:20px; }
+.features ul { list-style:none; }
+.features li { margin:15px 0; font-size:1.1em; }
+
+/* Customer Reviews */
+.review-section { background:#fff8fc; padding:30px 20px; border-top:3px dashed #f6d365; border-radius:20px 20px 0 0; margin-top:40px; }
+.review-heading { text-align:center; color:#f6d365; font-size:22px; margin-bottom:20px; }
+.review-list { max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:15px; }
+.review-card { background:white; padding:15px; border-radius:10px; box-shadow:0 2px 4px rgba(0,0,0,0.1); }
+.review-name { font-weight:bold; color:#333; }
+.review-stars { color:gold; font-size:14px; }
+.review-text { font-size:14px; color:#444; margin-top:5px; }
+
+/* Footer */
+footer { text-align:center; padding:25px 20px; background:#0a3d62; color:white; }
+footer a { color:#f6d365; text-decoration:none; }
+footer a:hover { text-decoration:underline; }
+
+/* Ad Section */
+.ad-section { text-align:center; margin:20px 0; }
+
+@media(max-width:768px){
+  .banner h1 { font-size:1.8em; }
+  .banner p { font-size:1em; }
+  .upi-payment img.qr { width:150px; }
+}

@@ -1,0 +1,220 @@
+<script>
+const API_URL = "http://localhost:8000/backend"; // Change to your hosted backend URL when live
+
+let balance = 0;
+let price = 1000;
+let candles = [];
+let activeTrade = null;
+let userId = null;
+
+/* ---------------- Show Modals ---------------- */
+function showModal(id){ document.getElementById(id).style.display='flex'; }
+function hideModal(id){ document.getElementById(id).style.display='none'; }
+
+/* ---------------- Login ---------------- */
+window.onload = ()=>{ showModal('loginModal'); }
+
+function sendOTP(){
+    let mobile = document.getElementById('loginMobile').value;
+    if(!mobile){ alert("Enter mobile number"); return; }
+    fetch(`${API_URL}/login.php`,{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:`mobile=${mobile}`
+    }).then(res=>res.json())
+      .then(data=>{ 
+        if(data.success){ hideModal('loginModal'); showModal('otpModal'); } 
+    });
+}
+
+function verifyOTP(){
+    let mobile = document.getElementById('loginMobile').value;
+    let otp = document.getElementById('loginOTP').value;
+    fetch(`${API_URL}/verify_otp.php`,{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:`mobile=${mobile}&otp=${otp}`
+    }).then(res=>res.json())
+      .then(data=>{
+        if(data.success){
+            userId = data.user_id;
+            balance = parseFloat(data.balance);
+            updateBalance();
+            hideModal('otpModal');
+        } else { alert(data.message); }
+    });
+}
+
+/* ---------------- Add Money ---------------- */
+function openAddMoney(){ showModal('addMoneyModal'); }
+function addMoney(){
+    let amount = parseFloat(document.getElementById('addMoneyAmt').value);
+    fetch(`${API_URL}/add_money.php`,{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:`user_id=${userId}&amount=${amount}`
+    }).then(res=>res.json())
+      .then(data=>{
+        if(data.success){ balance = parseFloat(data.balance); updateBalance(); hideModal('addMoneyModal'); }
+    });
+}
+
+/* ---------------- Withdraw ---------------- */
+function openWithdraw(){ showModal('withdrawModal'); }
+function withdrawMoney(){
+    let amount = parseFloat(document.getElementById('withdrawAmt').value);
+    fetch(`${API_URL}/withdraw.php`,{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:`user_id=${userId}&amount=${amount}`
+    }).then(res=>res.json())
+      .then(data=>{
+        if(data.success){ balance = parseFloat(data.balance); updateBalance(); hideModal('withdrawModal'); }
+        else{ alert(data.message); }
+    });
+}
+
+/* ---------------- Candlestick Chart ---------------- */
+const canvas = document.getElementById("chart");
+const ctx = canvas.getContext("2d");
+
+function drawCandles(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(candles.length===0) return;
+    let min = Math.min(...candles.map(c=>c.low));
+    let max = Math.max(...candles.map(c=>c.high));
+    let w = canvas.width / 40;
+    candles.forEach((c,i)=>{
+        let x = i*w;
+        let openY = canvas.height-(c.open-min)*(canvas.height/(max-min+1));
+        let closeY = canvas.height-(c.close-min)*(canvas.height/(max-min+1));
+        let highY = canvas.height-(c.high-min)*(canvas.height/(max-min+1));
+        let lowY = canvas.height-(c.low-min)*(canvas.height/(max-min+1));
+        ctx.beginPath();
+        ctx.moveTo(x+w/2,highY);
+        ctx.lineTo(x+w/2,lowY);
+        ctx.strokeStyle="#fff";
+        ctx.stroke();
+        ctx.fillStyle = c.close>=c.open ? "#22c55e" : "#ef4444";
+        ctx.fillRect(x,Math.min(openY,closeY),w*0.6,Math.abs(closeY-openY));
+    });
+}
+
+/* ---------------- High Revenue Candles ---------------- */
+function updateCandles(){
+    let last = candles.length?candles[candles.length-1].close:price;
+    let open = last;
+    let direction = Math.random()>0.4 ? 1 : -1;
+    let change = direction * (Math.random()*5 + 2);
+    let close = last + change;
+    let high = Math.max(open,close)+Math.random()*2;
+    let low = Math.min(open,close)-Math.random()*2;
+    candles.push({open,close,high,low});
+    if(candles.length>40) candles.shift();
+    price = close;
+    document.getElementById("price").innerText="BTC ₹ "+price.toFixed(0);
+    document.getElementById("chartPrice").innerText="Current Price ₹ "+price.toFixed(0);
+    drawCandles();
+    updateLiveProfit();
+    setTimeout(updateCandles,1500);
+}
+updateCandles();
+
+/* ---------------- Live Profit ---------------- */
+function updateLiveProfit(){
+    if(activeTrade){
+        let tradeAmt = activeTrade.amount;
+        let p = price;
+        let profit = 0;
+        let profitMultiplierHigh = 15 + Math.random()*5; // 15–20x
+        if(activeTrade.dir==='up') profit=(p-activeTrade.price)*tradeAmt/activeTrade.price*profitMultiplierHigh;
+        if(activeTrade.dir==='down') profit=(activeTrade.price-p)*tradeAmt/activeTrade.price*profitMultiplierHigh;
+        document.getElementById("profit").innerText="Profit ₹"+profit.toFixed(2);
+    }
+}
+
+/* ---------------- User Trade ---------------- */
+let users = ["Rahul","Aman","Ravi","Neha","Arjun","Kiran"];
+function addFeed(user,text,className){
+    let div = document.createElement("div");
+    div.className="trade "+className;
+    div.innerHTML=user+" <span>"+text+"</span>";
+    let feed=document.getElementById("feed");
+    feed.prepend(div);
+    if(feed.children.length>20) feed.removeChild(feed.lastChild);
+}
+
+function userTrade(dir){
+    let tradeAmount = parseFloat(document.getElementById("tradeAmt").value);
+    if(balance<tradeAmount){ alert("Insufficient balance"); return; }
+    let tradePrice = price;
+    balance -= tradeAmount;
+    updateBalance();
+    activeTrade={dir,price:tradePrice,amount:tradeAmount};
+    addFeed("YOU","Started "+dir.toUpperCase()+" ₹"+tradeAmount,"buytxt");
+
+    setTimeout(()=>{
+        let profitMultiplierHigh = 15 + Math.random()*5;
+        let profit=0;
+        if(dir==='up') profit=(price-tradePrice)*tradeAmount/tradePrice*profitMultiplierHigh;
+        if(dir==='down') profit=(tradePrice-price)*tradeAmount/tradePrice*profitMultiplierHigh;
+
+        // Update backend trade
+        fetch(`${API_URL}/trade.php`,{
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:`user_id=${userId}&direction=${dir}&amount=${tradeAmount}&price=${tradePrice}&profit=${profit}`
+        }).then(res=>res.json())
+          .then(data=>{
+            if(data.success){ balance = parseFloat(data.balance); updateBalance(); }
+          });
+
+        addFeed("SYSTEM","Trade closed. Profit ₹"+profit.toFixed(2),profit>=0?"buytxt":"selltxt");
+        activeTrade = null;
+        document.getElementById("profit").innerText="Profit ₹0";
+        addProfitBook(dir, tradeAmount, profit);
+    },10000);
+}
+
+function updateBalance(){ document.getElementById("balance").innerText="Balance ₹ "+balance.toFixed(2); }
+
+/* ---------------- Profit Book ---------------- */
+function addProfitBook(tradeDir, amount, profit){
+    let book = document.getElementById("profitBook");
+    let div = document.createElement("div");
+    div.style.display="flex";
+    div.style.justifyContent="space-between";
+    div.style.margin="2px 0";
+    div.innerHTML = `<span>${tradeDir.toUpperCase()} ₹${amount}</span><span style="color:${profit>=0?'#22c55e':'#ef4444'}">Profit ₹${profit.toFixed(2)}</span>`;
+    book.prepend(div);
+    if(book.children.length>20) book.removeChild(book.lastChild);
+}
+
+/* ---------------- Auto AI Trades ---------------- */
+function autoAITrade(){
+    if(!userId) return;
+    let dir = Math.random()>0.5?"up":"down";
+    let tradeAmount=Math.floor(Math.random()*50+10);
+    let tradePriceAI = price;
+    balance -= tradeAmount;
+    updateBalance();
+    addFeed(users[Math.floor(Math.random()*users.length)],"Started "+dir.toUpperCase()+" ₹"+tradeAmount,"buytxt");
+    setTimeout(()=>{
+        let profitMultiplierHigh = 15 + Math.random()*5;
+        let profit = dir==='up'? (price-tradePriceAI)*tradeAmount/tradePriceAI*profitMultiplierHigh
+                               : (tradePriceAI-price)*tradeAmount/tradePriceAI*profitMultiplierHigh;
+
+        fetch(`${API_URL}/trade.php`,{
+            method:'POST',
+            headers:{'Content-Type':'application/x-www-form-urlencoded'},
+            body:`user_id=${userId}&direction=${dir}&amount=${tradeAmount}&price=${tradePriceAI}&profit=${profit}`
+        }).then(res=>res.json())
+          .then(data=>{ if(data.success){ balance = parseFloat(data.balance); updateBalance(); } });
+
+        addFeed("SYSTEM","AI Trade closed. Profit ₹"+profit.toFixed(2),profit>=0?"buytxt":"selltxt");
+        addProfitBook(dir, tradeAmount, profit);
+    },10000);
+    setTimeout(autoAITrade,10000);
+}
+autoAITrade();
+</script>
